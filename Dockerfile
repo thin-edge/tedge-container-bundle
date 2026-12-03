@@ -1,6 +1,27 @@
 ARG TEDGE_TAG=2.1.0
 # thin-edge.io base image name: tedge, tedge-main
 ARG TEDGE_IMAGE=tedge
+
+# Download the Cumulocity Deployment Manager (Private Preview) flows in a separate stage
+# which runs on the build platform (the archives are platform independent), so they are
+# only downloaded once for a multi-platform build and the download does not invalidate the
+# cache of the other layers. The flows are only installed when DEPLOYMENT_MANAGER=1.
+# Use the latest releases, unless pinned (e.g. "c8y-deploy-poll@0.6.1"), or set it to an
+# empty value to not include any flows.
+# The "latest" versions are resolved when this layer is built, so a builder with a warm cache
+# keeps using the cached versions. Set DEPLOY_FLOWS_CACHE_BUST to a new value (e.g. the date),
+# or use "--no-cache-filter flows", to download the latest versions again
+FROM --platform=$BUILDPLATFORM ghcr.io/thin-edge/${TEDGE_IMAGE}:${TEDGE_TAG} AS flows
+ARG DEPLOY_FLOWS="c8y-deploy-poll c8y-deploy-status c8y-deploy-operation"
+ARG DEPLOY_FLOWS_CACHE_BUST=
+USER root
+COPY files/tedge/download-flows.sh /usr/bin/
+RUN apk add --no-cache curl git \
+    && mkdir -p /flows \
+    && if [ -n "$DEPLOY_FLOWS" ]; then \
+        download-flows.sh /flows $DEPLOY_FLOWS; \
+    fi
+
 FROM ghcr.io/thin-edge/${TEDGE_IMAGE}:${TEDGE_TAG}
 ARG TARGETPLATFORM
 ARG S6_OVERLAY_VERSION=3.2.3.0
@@ -102,6 +123,9 @@ COPY files/tedge/log_upload_container.toml /etc/tedge/operations/
 COPY files/tedge/fix-permissions.sh /usr/bin/
 # Helper script to set the Cumulocity Basic Auth more easily
 COPY files/tedge/set-c8y-basic-auth.sh /usr/bin/
+# Cumulocity Deployment Manager (Private Preview) flows, installed on startup when DEPLOYMENT_MANAGER=1
+COPY files/tedge/enable-deployment-manager.sh /usr/bin/
+COPY --from=flows /flows /usr/share/tedge-container-bundle/flows
 
 # certificate renewal service
 COPY files/tedge/cert-renewer/service /etc/s6-overlay/s6-rc.d/cert-renewer
@@ -127,6 +151,9 @@ ENV SERVICE_TEDGE_MAPPER_COLLECTD=0
 ENV SERVICE_TEDGE_AGENT=1
 ENV SERVICE_C8Y_FIRMWARE_PLUGIN=0
 ENV SERVICE_TEDGE_CONTAINER_PLUGIN=1
+# Set MANAGE_CONTAINERS=0 if the container has no access to a container engine (e.g. no docker socket),
+# to remove the container software management plugins (and also set SERVICE_TEDGE_CONTAINER_PLUGIN=0)
+ENV MANAGE_CONTAINERS=1
 
 
 # Control thin-edge.io settings via env variables
@@ -159,6 +186,16 @@ ENV PERSIST_TEDGE_TOML=1
 # a symlink from /etc/tedge/mappers to /data/tedge/mappers.
 # This allows the mappers configuration to be maintained across updates
 ENV PERSIST_MAPPER_CONFIGS=1
+
+# Cumulocity Deployment Manager (Private Preview)
+# Use DEPLOYMENT_MANAGER=1 to install the deployment flows (c8y-deploy-poll, c8y-deploy-status
+# and c8y-deploy-operation) included in the image on startup. It is off by default as the
+# Deployment Manager is not yet available on all Cumulocity tenants.
+# Removing the flows (e.g. via Cumulocity) is respected, and setting it back to 0 does not
+# remove flows which were already installed.
+ENV DEPLOYMENT_MANAGER=0
+# Deployment which is evaluated by the c8y-deploy-poll flow (letters, digits, '_' and '-' only)
+ENV DEPLOYMENT_KEY=demo
 
 EXPOSE 1883
 EXPOSE 8000

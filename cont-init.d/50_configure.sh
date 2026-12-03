@@ -34,6 +34,15 @@ PERSIST_MAPPER_CONFIGS=${PERSIST_MAPPER_CONFIGS:-1}
 # migrate the tedge config to use mapper specific logic
 MIGRATE_TEDGE_CONFIG_V2=${MIGRATE_TEDGE_CONFIG_V2:-1}
 
+# Use DEPLOYMENT_MANAGER=1 to install the Cumulocity Deployment Manager (Private Preview) flows
+DEPLOYMENT_MANAGER=${DEPLOYMENT_MANAGER:-0}
+
+# Use MANAGE_CONTAINERS=0 when the container has no access to a container engine (e.g. the
+# docker socket is not mounted). The container related software management plugins are then
+# removed, as they fail without an engine, which prevents the software list from being reported.
+# Also set SERVICE_TEDGE_CONTAINER_PLUGIN=0 to disable the tedge-container-plugin service
+MANAGE_CONTAINERS=${MANAGE_CONTAINERS:-1}
+
 #
 # device certificate loaders
 #
@@ -247,6 +256,20 @@ fi
 # Create the agent state folder
 AGENT_STATE=$(tedge config get agent.state.path)
 mkdir -p "$AGENT_STATE"
+
+if [ "$MANAGE_CONTAINERS" = 0 ]; then
+    echo "Removing the container software management plugins (MANAGE_CONTAINERS=0)" >&2
+    for SM_PLUGIN in container container-group container-image self; do
+        rm -f "/etc/tedge/sm-plugins/$SM_PLUGIN" || echo "WARNING: Failed to remove sm-plugin. name=$SM_PLUGIN" >&2
+    done
+fi
+
+# Cumulocity Deployment Manager (Private Preview): install the deployment flows included in
+# the image (after the mappers symlink is created, so the flows are persisted).
+# Don't fail as it is an optional feature
+if [ "$DEPLOYMENT_MANAGER" = 1 ]; then
+    enable-deployment-manager.sh || echo "WARNING: Failed to enable the Cumulocity Deployment Manager flows" >&2
+fi
 
 # Try loading device and basic auth from multiple locations taking the first successful function
 # Don't fail as users are allowed to start up a container without a device certificate (e.g. when only running the tedge-agent)

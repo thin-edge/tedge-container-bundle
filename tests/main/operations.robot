@@ -38,6 +38,14 @@ Execute Shell Command
     ${operation}=    Cumulocity.Execute Shell Command    ls -l /etc/tedge
     Cumulocity.Operation Should Be SUCCESSFUL    ${operation}
 
+Deployment Manager flows are not installed by default
+    # Wait for the software list to be reported (mosquitto is always installed)
+    Cumulocity.Device Should Have Installed Software    mosquitto    timeout=90
+    Cumulocity.Device Should Not Have Installed Software
+    ...    c8y/c8y-deploy-poll
+    ...    c8y/c8y-deploy-status
+    ...    c8y/c8y-deploy-operation
+
 Install application using docker compose
     ${file_url}=    Cumulocity.Create Inventory Binary
     ...    nginx
