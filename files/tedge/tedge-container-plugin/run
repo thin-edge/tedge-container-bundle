@@ -1,0 +1,11 @@
+#!/command/with-contenv sh
+# Wrapper around the tedge-container-plugin s6 run script (from the tedge-container-plugin-ng
+# package), as the packaged script does not support disabling the service.
+# The service is disabled by SERVICE_TEDGE_CONTAINER_PLUGIN=0 or MANAGE_CONTAINERS=0
+if [ "${SERVICE_TEDGE_CONTAINER_PLUGIN:-1}" = 0 ] || [ "${MANAGE_CONTAINERS:-1}" = 0 ]; then
+    # Disable service and don't start again
+    # https://github.com/just-containers/s6-overlay/issues/394
+    s6-svc -O .
+    exit 0
+fi
+exec /usr/share/tedge-container-bundle/tedge-container-plugin.run

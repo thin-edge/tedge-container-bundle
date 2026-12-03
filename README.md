@@ -51,7 +51,7 @@ In addition, the following container specific settings are supported:
 |---|---|---|
 |`DEPLOYMENT_MANAGER`|`0`|Set to `1` to install the [Cumulocity Deployment Manager (Private Preview)](#cumulocity-deployment-manager-private-preview) flows on startup|
 |`DEPLOYMENT_KEY`|`demo`|Deployment which the `c8y-deploy-poll` flow checks (letters, digits, `_` and `-` only). Only used when `DEPLOYMENT_MANAGER=1`|
-|`MANAGE_CONTAINERS`|`1`|Set to `0` if the container has no access to a container engine (e.g. the docker socket is not mounted). This removes the container software management plugins, which would otherwise stop the software list from being reported. Also set `SERVICE_TEDGE_CONTAINER_PLUGIN=0`|
+|`MANAGE_CONTAINERS`|`1`|Set to `0` if the container has no access to a container engine (e.g. the docker socket is not mounted). This removes the container software management, log and service plugins (which would otherwise stop the software list from being reported) and disables the tedge-container-plugin service|
 |`PERSIST_TEDGE_TOML`|`1`|Store the `tedge.toml` file in the data volume (`/data/tedge`), so it is kept across container updates|
 |`PERSIST_MAPPER_CONFIGS`|`1`|Store the mapper configuration (`/etc/tedge/mappers`), including installed flows, in the data volume, so it is kept across container updates|
 
