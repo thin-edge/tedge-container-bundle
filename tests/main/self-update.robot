@@ -8,6 +8,14 @@ Test Teardown       Stop Device
 Test Tags           self-update
 
 
+*** Variables ***
+# Timeout for a self update which replaces the container. The self_update workflow waits for the
+# container to stop (sleep 60) and then before verifying the update (sleep 60). If the container is
+# stopped before the tedge-agent has moved past the wait-for-container-stop state, then the new
+# tedge-agent runs that state's sleep again, so an update can take around 140s
+${SELF_UPDATE_TIMEOUT}      240
+
+
 *** Test Cases ***
 Trigger self update via local command
     [Tags]    self-update    test:retry(2)
@@ -41,7 +49,7 @@ Self update using software update operation
     ${operation}=    Cumulocity.Install Software
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/tedge-container-bundle:99.99.2", "softwareType": "container"}
 
-    Cumulocity.Operation Should Be SUCCESSFUL    ${operation}    timeout=120
+    Cumulocity.Operation Should Be SUCCESSFUL    ${operation}    timeout=${SELF_UPDATE_TIMEOUT}
     Device Should Have Installed Software
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/tedge-container-bundle:99.99.2", "softwareType": "container"}
 
@@ -63,7 +71,7 @@ Self update using an image installed from a file
     ${operation}=    Cumulocity.Install Software
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/tedge-container-bundle:99.99.3", "softwareType": "container", "url": "${url}"}
 
-    Cumulocity.Operation Should Be SUCCESSFUL    ${operation}    timeout=240
+    Cumulocity.Operation Should Be SUCCESSFUL    ${operation}    timeout=${SELF_UPDATE_TIMEOUT}
     Device Should Have Installed Software
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/tedge-container-bundle:99.99.3", "softwareType": "container"}
 
@@ -76,7 +84,7 @@ Rollback when trying to install a non-tedge based image
     ${operation}=    Cumulocity.Install Software
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/test-images/alpine:latest", "softwareType": "container"}
 
-    Cumulocity.Operation Should Be FAILED    ${operation}    timeout=120
+    Cumulocity.Operation Should Be FAILED    ${operation}    timeout=${SELF_UPDATE_TIMEOUT}
     Device Should Have Installed Software
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/tedge-container-bundle:99.99.1", "softwareType": "container"}
 
@@ -107,7 +115,7 @@ Self update using software update operation using Container type
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/tedge-container-bundle:99.99.2", "softwareType": "container"}
     ...    {"name": "app20", "version": "ghcr.io/thin-edge/test-images/nginx:latest", "softwareType": "container"}
 
-    Cumulocity.Operation Should Be SUCCESSFUL    ${operation}    timeout=180
+    Cumulocity.Operation Should Be SUCCESSFUL    ${operation}    timeout=${SELF_UPDATE_TIMEOUT}
     Device Should Have Installed Software
     ...    {"name": "tedge", "version": "ghcr.io/thin-edge/tedge-container-bundle:99.99.2", "softwareType": "container"}
     ...    {"name": "app20", "version": "ghcr.io/thin-edge/test-images/nginx:latest", "softwareType": "container"}
