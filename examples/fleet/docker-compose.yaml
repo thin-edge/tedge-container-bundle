@@ -25,7 +25,6 @@ x-tedge-env: &tedge-env
   DEPLOYMENT_MANAGER: "1"
   DEPLOYMENT_KEY: ${DEPLOYMENT_KEY:-demo}
   # No access to a container engine, as the docker socket is not mounted
-  SERVICE_TEDGE_CONTAINER_PLUGIN: "0"
   MANAGE_CONTAINERS: "0"
 
 services:

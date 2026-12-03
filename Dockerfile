@@ -71,7 +71,12 @@ RUN wget -O - https://thin-edge.io/install-services.sh | sh -s -- s6_overlay \
         docker-cli-compose \
         "tedge-container-plugin-ng" \
     # Support updating from older images which still use the deprecated self type
-    && ln -s /usr/bin/tedge-container /etc/tedge/sm-plugins/self
+    && ln -s /usr/bin/tedge-container /etc/tedge/sm-plugins/self \
+    # Keep the packaged tedge-container-plugin service script, as it is replaced by a wrapper
+    # which supports disabling the service (see below)
+    && mkdir -p /usr/share/tedge-container-bundle \
+    && mv /etc/s6-overlay/s6-rc.d/tedge-container-plugin/run /usr/share/tedge-container-bundle/tedge-container-plugin.run
+COPY files/tedge/tedge-container-plugin/run /etc/s6-overlay/s6-rc.d/tedge-container-plugin/run
 
 # Set an explicit uid and gid to allow better control
 # when sharing files/sockets from the host to the non-root user
@@ -84,6 +89,9 @@ RUN usermod -u "$USERID" tedge \
     && mkdir -p /etc/tedge/credentials \
     && chown -R tedge:tedge /etc/tedge \
     && chown -R tedge:tedge /var/tedge \
+    # allow the container plugins to be removed on startup when MANAGE_CONTAINERS=0
+    && mkdir -p /usr/share/tedge/log-plugins /usr/share/tedge/service-plugins \
+    && chown tedge:tedge /usr/share/tedge/log-plugins /usr/share/tedge/service-plugins \
     # original tedge settings
     && echo "tedge    ALL = (ALL) NOPASSWD:SETENV: /usr/bin/tedge, /etc/tedge/sm-plugins/[a-zA-Z0-9]*, /bin/sync, /sbin/init" > /etc/sudoers.d/tedge  \
     && echo "tedge    ALL = (ALL) NOPASSWD:SETENV: /usr/bin/tedge-write /etc/*" >> /etc/sudoers.d/tedge \
@@ -152,7 +160,7 @@ ENV SERVICE_TEDGE_AGENT=1
 ENV SERVICE_C8Y_FIRMWARE_PLUGIN=0
 ENV SERVICE_TEDGE_CONTAINER_PLUGIN=1
 # Set MANAGE_CONTAINERS=0 if the container has no access to a container engine (e.g. no docker socket),
-# to remove the container software management plugins (and also set SERVICE_TEDGE_CONTAINER_PLUGIN=0)
+# to remove the container plugins and disable the tedge-container-plugin service
 ENV MANAGE_CONTAINERS=1
 
 

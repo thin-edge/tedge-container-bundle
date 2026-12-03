@@ -5,7 +5,7 @@ This example starts several tedge-container-bundle instances from a single [dock
 The instances are set up so they don't conflict with each other:
 
 * No ports are published
-* The docker socket is not mounted, so the devices can't manage containers on the host (`MANAGE_CONTAINERS=0` and `SERVICE_TEDGE_CONTAINER_PLUGIN=0`)
+* The docker socket is not mounted, so the devices can't manage containers on the host (`MANAGE_CONTAINERS=0`)
 * Each device has its own volumes for its certificate and data
 
 ## Prerequisites
