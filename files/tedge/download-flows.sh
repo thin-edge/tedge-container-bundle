@@ -14,9 +14,9 @@
 # "<outdir>/<flow>_<version>.tar.gz", so that the version can be passed to the flow
 # software management plugin when the flow is installed.
 #
-# The versions are read from the repository's git tags (git smart HTTP protocol)
-# rather than the GitHub REST API, as the unauthenticated API rate limit
-# (60 requests per hour per IP address) is easily hit on shared CI runners.
+# The versions are read from the repository's git tags (git ls-remote, so git
+# is required) rather than the GitHub REST API, as the unauthenticated API rate
+# limit (60 requests per hour per IP address) is easily hit on shared CI runners.
 #
 # Environment variables:
 #   FLOWS_REPO      GitHub repository (default: thin-edge/tedge-flows-examples)
@@ -50,16 +50,24 @@ CURL_OPTS="-fsSL --retry 5 --retry-delay 2 --retry-connrefused"
 # Only plain <major>.<minor>.<patch> versions are considered (no pre-releases)
 flow_versions() {
     if [ ! -f "$TMP_DIR/tags" ]; then
-        # Download the refs to a file first, so a download error is not masked by the pipeline
-        refs_url="https://github.com/$FLOWS_REPO.git/info/refs?service=git-upload-pack"
-        # shellcheck disable=SC2086
-        if ! curl $CURL_OPTS --retry-all-errors -o "$TMP_DIR/refs" "$refs_url"; then
-            echo "Failed to read the tags from $refs_url" >&2
+        # Use git's plain text output rather than parsing the binary response of the
+        # smart HTTP endpoint, which is not portable (e.g. busybox tr).
+        # Write to a file first, so an error is not masked by the pipeline
+        repo_url="https://github.com/$FLOWS_REPO.git"
+        attempt=1
+        while ! git ls-remote --tags --refs "$repo_url" > "$TMP_DIR/refs"; do
+            if [ "$attempt" -ge 5 ]; then
+                echo "Failed to read the tags from $repo_url" >&2
+                exit 1
+            fi
+            attempt=$((attempt + 1))
+            sleep 2
+        done
+        sed -n 's|.*refs/tags/\(.*\)$|\1|p' "$TMP_DIR/refs" | sort -u > "$TMP_DIR/tags"
+        if [ ! -s "$TMP_DIR/tags" ]; then
+            echo "No tags found in $repo_url" >&2
             exit 1
         fi
-        tr -c '[:print:]' '\n' < "$TMP_DIR/refs" \
-            | sed -n 's|.*refs/tags/\([^^]*\)$|\1|p' \
-            | sort -u > "$TMP_DIR/tags"
     fi
     sed -n "s/^$1-v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p" "$TMP_DIR/tags" \
         | sort -t. -k1,1nr -k2,2nr -k3,3nr

@@ -16,7 +16,7 @@ ARG DEPLOY_FLOWS="c8y-deploy-poll c8y-deploy-status c8y-deploy-operation"
 ARG DEPLOY_FLOWS_CACHE_BUST=
 USER root
 COPY files/tedge/download-flows.sh /usr/bin/
-RUN apk add --no-cache curl \
+RUN apk add --no-cache curl git \
     && mkdir -p /flows \
     && if [ -n "$DEPLOY_FLOWS" ]; then \
         download-flows.sh /flows $DEPLOY_FLOWS; \
