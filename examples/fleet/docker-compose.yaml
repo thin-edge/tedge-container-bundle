@@ -1,0 +1,68 @@
+# Fleet of tedge-container-bundle instances (one device per service), with the
+# Cumulocity Deployment Manager (Private Preview) flows enabled.
+#
+# * No ports are published and the docker socket is not mounted, so the instances
+#   don't conflict with each other (or with other containers on the host)
+# * Each device has its own volumes, so its certificate and data are kept when the
+#   containers are recreated
+# * The devices are enrolled using the Cumulocity certificate-authority feature, using
+#   the DEVICE_ID_<n> and DEVICE_ONE_TIME_PASSWORD_<n> values in the .env file
+#
+# See README.md for how to register the devices and create the .env file.
+# To add more devices, copy one of the services (and its volumes) and increment the number.
+
+x-tedge: &tedge
+  image: ${TEDGE_BUNDLE_IMAGE:-ghcr.io/thin-edge/tedge-container-bundle:latest}
+  restart: unless-stopped
+  tmpfs:
+    - /tmp
+
+x-tedge-env: &tedge-env
+  TEDGE_C8Y_URL: ${C8Y_DOMAIN:?C8Y_DOMAIN is not set, e.g. example.eu-latest.cumulocity.com}
+  # Enroll using the Cumulocity certificate-authority feature
+  CA: c8y
+  # Cumulocity Deployment Manager (Private Preview)
+  DEPLOYMENT_MANAGER: "1"
+  DEPLOYMENT_KEY: ${DEPLOYMENT_KEY:-demo}
+  # No access to a container engine, as the docker socket is not mounted
+  SERVICE_TEDGE_CONTAINER_PLUGIN: "0"
+  MANAGE_CONTAINERS: "0"
+
+services:
+  device1:
+    <<: *tedge
+    environment:
+      <<: *tedge-env
+      DEVICE_ID: ${DEVICE_ID_1:?DEVICE_ID_1 is not set}
+      DEVICE_ONE_TIME_PASSWORD: ${DEVICE_ONE_TIME_PASSWORD_1:-}
+    volumes:
+      - device1-certs:/etc/tedge/device-certs
+      - device1-data:/data/tedge
+
+  device2:
+    <<: *tedge
+    environment:
+      <<: *tedge-env
+      DEVICE_ID: ${DEVICE_ID_2:?DEVICE_ID_2 is not set}
+      DEVICE_ONE_TIME_PASSWORD: ${DEVICE_ONE_TIME_PASSWORD_2:-}
+    volumes:
+      - device2-certs:/etc/tedge/device-certs
+      - device2-data:/data/tedge
+
+  device3:
+    <<: *tedge
+    environment:
+      <<: *tedge-env
+      DEVICE_ID: ${DEVICE_ID_3:?DEVICE_ID_3 is not set}
+      DEVICE_ONE_TIME_PASSWORD: ${DEVICE_ONE_TIME_PASSWORD_3:-}
+    volumes:
+      - device3-certs:/etc/tedge/device-certs
+      - device3-data:/data/tedge
+
+volumes:
+  device1-certs:
+  device1-data:
+  device2-certs:
+  device2-data:
+  device3-certs:
+  device3-data:

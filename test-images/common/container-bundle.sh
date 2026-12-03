@@ -15,6 +15,8 @@ DEVICE_ONE_TIME_PASSWORD=${DEVICE_ONE_TIME_PASSWORD:-}
 AUTH_TYPE=${AUTH_TYPE:-certificate}
 C8Y_DEVICE_USER=${C8Y_DEVICE_USER:-}
 C8Y_DEVICE_PASSWORD=${C8Y_DEVICE_PASSWORD:-}
+# Additional container env variables (newline separated KEY=VALUE pairs), set via --env
+EXTRA_ENV=""
 
 ACTION="$1"
 shift
@@ -47,6 +49,12 @@ while [ $# -gt 0 ]; do
             ;;
         --c8y-url)
             TEDGE_C8Y_URL="$2"
+            shift
+            ;;
+        --env|-e)
+            # Additional env variable to pass to the container, KEY=VALUE (can be used multiple times)
+            EXTRA_ENV="${EXTRA_ENV:+$EXTRA_ENV
+}$2"
             shift
             ;;
         --one-time-password|-p)
@@ -231,6 +239,20 @@ start() {
 
     docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 ||:
 
+    # Additional env variables (use the positional parameters as an array)
+    set --
+    if [ -n "$EXTRA_ENV" ]; then
+        OLD_IFS="$IFS"
+        IFS='
+'
+        set -f
+        for item in $EXTRA_ENV; do
+            set -- "$@" -e "$item"
+        done
+        set +f
+        IFS="$OLD_IFS"
+    fi
+
     # shellcheck disable=SC2086
     docker run -d \
         --name "$CONTAINER_NAME" \
@@ -250,6 +272,7 @@ start() {
         -e DEVICE_ONE_TIME_PASSWORD="$DEVICE_ONE_TIME_PASSWORD" \
         -e TEDGE_C8Y_OPERATIONS_AUTO_LOG_UPLOAD=always \
         -e "TEDGE_C8Y_URL=$TEDGE_C8Y_URL" \
+        "$@" \
         "$IMAGE"
 
     sleep 5
@@ -301,6 +324,9 @@ case "$ACTION" in
                 ;;
         esac
         start
+        ;;
+    restart)
+        docker restart "$CONTAINER_NAME" >/dev/null
         ;;
     stop)
         stop
