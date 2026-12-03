@@ -242,3 +242,33 @@ The ssh daemon must be listening on the docker network adapter to enable an SSH 
     ```sh
     systemctl reload ssh
     ```
+
+
+### Cumulocity Deployment Manager (Private Preview)
+
+The Cumulocity Deployment Manager flows (`c8y-deploy-poll`, `c8y-deploy-status` and `c8y-deploy-operation`) are included in the image, but they are only installed when the container is started with `DEPLOYMENT_MANAGER=1`, as the Deployment Manager is still in Private Preview.
+
+1. Start the container with the following environment variables
+
+    ```sh
+    DEPLOYMENT_MANAGER=1
+    # Optional: Deployment to check (defaults to "demo")
+    DEPLOYMENT_KEY=demo
+    ```
+
+    Or using the [c8y-tedge](https://github.com/thin-edge/c8y-tedge) go-c8y-cli extension:
+
+    ```sh
+    c8y tedge container-bundle start --deployment-manager
+    ```
+
+2. Check that the flows are listed in the device's software list
+
+    The flows are listed with the software type `flow`, e.g. `c8y/c8y-deploy-poll`. They can be updated or removed like any other software. A flow which was updated or removed from Cumulocity is not changed or installed again when the container restarts.
+
+3. Create a deployment with the key given by `DEPLOYMENT_KEY` in the Deployment Manager
+
+    The device checks for new versions of the deployment, and installs them using a `device_profile` operation.
+
+See the [fleet example](../examples/fleet/) to start several devices with the flows enabled from a single docker compose file.
+

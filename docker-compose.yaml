@@ -9,6 +9,9 @@ services:
       - DEVICE_ID=${DEVICE_ID:-}
       - DEVICE_ONE_TIME_PASSWORD=${DEVICE_ONE_TIME_PASSWORD:-}
       - CA=${CA:-c8y}
+      # Cumulocity Deployment Manager (Private Preview) flows (opt-in)
+      - DEPLOYMENT_MANAGER=${DEPLOYMENT_MANAGER:-0}
+      - DEPLOYMENT_KEY=${DEPLOYMENT_KEY:-demo}
     tmpfs:
       - /tmp
     volumes:

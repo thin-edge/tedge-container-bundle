@@ -16,6 +16,7 @@ The **tedge-container-bundle** provides the following features:
 * Provide mapper url (e.g. `c8y.url`) via environment variables
 * Default plugin configurations (log and config)
 * Run container as non-root user
+* Optional: [Cumulocity Deployment Manager (Private Preview)](#cumulocity-deployment-manager-private-preview) flows (opt-in)
 
 ## Getting Started
 
@@ -43,6 +44,55 @@ All of the thin-edge.io settings can be customized via environment variables whi
 ```sh
 TEDGE_C8Y_OPERATIONS_AUTO_LOG_UPLOAD=always
 ```
+
+In addition, the following container specific settings are supported:
+
+|Variable|Default|Description|
+|---|---|---|
+|`DEPLOYMENT_MANAGER`|`0`|Set to `1` to install the [Cumulocity Deployment Manager (Private Preview)](#cumulocity-deployment-manager-private-preview) flows on startup|
+|`DEPLOYMENT_KEY`|`demo`|Deployment which the `c8y-deploy-poll` flow checks (letters, digits, `_` and `-` only). Only used when `DEPLOYMENT_MANAGER=1`|
+|`MANAGE_CONTAINERS`|`1`|Set to `0` if the container has no access to a container engine (e.g. the docker socket is not mounted). This removes the container software management plugins, which would otherwise stop the software list from being reported. Also set `SERVICE_TEDGE_CONTAINER_PLUGIN=0`|
+|`PERSIST_TEDGE_TOML`|`1`|Store the `tedge.toml` file in the data volume (`/data/tedge`), so it is kept across container updates|
+|`PERSIST_MAPPER_CONFIGS`|`1`|Store the mapper configuration (`/etc/tedge/mappers`), including installed flows, in the data volume, so it is kept across container updates|
+
+### Cumulocity Deployment Manager (Private Preview)
+
+The image includes the thin-edge.io flows for the Cumulocity Deployment Manager, which is in Private Preview: [c8y-deploy-poll](https://github.com/thin-edge/tedge-flows-examples/tree/main/flows/c8y-deploy-poll), [c8y-deploy-status](https://github.com/thin-edge/tedge-flows-examples/tree/main/flows/c8y-deploy-status) and [c8y-deploy-operation](https://github.com/thin-edge/tedge-flows-examples/tree/main/flows/c8y-deploy-operation). The device then periodically checks whether a new version of a deployment is available for it, and installs it.
+
+The flows are not installed by default, as the Deployment Manager is not yet available on all tenants. On a tenant without the Deployment Manager, the flows only check occasionally whether it is available. To enable the flows, set the `DEPLOYMENT_MANAGER=1` environment variable, and optionally the deployment to check with `DEPLOYMENT_KEY` (default `demo`):
+
+```sh
+docker run -d \
+    --name tedge \
+    -e DEPLOYMENT_MANAGER=1 \
+    -e DEPLOYMENT_KEY=demo \
+    ...
+    ghcr.io/thin-edge/tedge-container-bundle:latest
+```
+
+Or, using the [c8y-tedge](https://github.com/thin-edge/c8y-tedge) go-c8y-cli extension:
+
+```sh
+c8y tedge container-bundle start --deployment-manager
+```
+
+To try out the Deployment Manager with multiple devices, see the [fleet example](./examples/fleet/), which starts several devices from a single docker compose file.
+
+**Notes**
+
+* The flows are installed on startup using the flow software management plugin, so they are listed in the device's software list (software type `flow`) and can be updated or removed from Cumulocity like any other flow
+* The flows are stored in the data volume (`/data/tedge/mappers/c8y/flows`) when `PERSIST_MAPPER_CONFIGS=1` (the default). With `PERSIST_MAPPER_CONFIGS=0`, the flows are installed again whenever the container is recreated
+* A flow which is already installed (e.g. a newer version installed from Cumulocity) is never overwritten, and a flow which was removed is not installed again. To install the bundled flows again, install them from Cumulocity, or run `rm /etc/tedge/mappers/c8y/.deployment-manager-flows` in the container and restart the container
+* `DEPLOYMENT_KEY` is written to the `params.toml` file of the `c8y-deploy-poll` flow. If you edit the file and remove its first line (the "Managed by tedge-container-bundle" comment), the container no longer changes it
+* Setting `DEPLOYMENT_MANAGER=0` again does not remove the flows. Remove them from the device's software list in Cumulocity, or from within the container:
+
+    ```sh
+    for flow in c8y-deploy-poll c8y-deploy-status c8y-deploy-operation; do
+        /etc/tedge/sm-plugins/flow remove "c8y/$flow"
+    done
+    ```
+
+* The flows are downloaded from the latest releases of [tedge-flows-examples](https://github.com/thin-edge/tedge-flows-examples) when the image is built. Use the `DEPLOY_FLOWS` build argument to pin a version (e.g. `--build-arg DEPLOY_FLOWS="c8y-deploy-poll@0.7.0 c8y-deploy-status c8y-deploy-operation"`), or set it to an empty value to build an image without the flows
 
 ### Development
 
@@ -147,6 +197,7 @@ DEVICE_ONE_TIME_PASSWORD=<max_32_chars>
 |files/tedge/plugins/|Default thin-edge.io plugin configuration files to control defaults such as log and configuration management settings|
 |files/tedge/tedge.toml|File based thin-edge.io default settings. An alternative, if you don't want to set thin-edge.io setting via environment settings|
 |files/mosquitto/mosquitto.conf|Default mosquitto settings to control logging and data persistence|
+|examples/fleet/|Docker compose example to start a fleet of devices with the Cumulocity Deployment Manager (Private Preview) flows enabled|
 
 ## Notes on s6-overlay
 

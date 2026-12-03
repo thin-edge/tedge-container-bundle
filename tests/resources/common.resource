@@ -18,14 +18,23 @@ Library     DeviceLibrary    bootstrap_script=/dev/null
 
 *** Keywords ***
 Setup Device
-    [Arguments]    ${image}=
+    [Documentation]    Start the tedge-container-bundle. Additional container env variables
+    ...    can be given as a list of KEY=VALUE items, e.g. env=${list}
+    [Arguments]    ${image}=    ${env}=${None}
     ${DEVICE_ID}=    DeviceLibrary.Setup    skip_bootstrap=${True}
+
+    ${env_args}=    Set Variable    ${EMPTY}
+    IF    $env
+        FOR    ${item}    IN    @{env}
+            ${env_args}=    Catenate    ${env_args}    --env '${item}'
+        END
+    END
 
     Transfer To Device    ${CURDIR}/../../test-images/common/container-bundle.sh    /usr/bin/
     Transfer To Device    ${CURDIR}/../*.tar.gz    /build/
     ${credentials}=    Cumulocity.Bulk Register Device With Cumulocity CA    external_id=${DEVICE_ID}    name=${DEVICE_ID}
     Execute Command
-    ...    container-bundle.sh start --device-id '${DEVICE_ID}' --c8y-url '${C8Y_CONFIG.host}' --ca c8y --one-time-password '${credentials.one_time_password}' --image "${image}" --debug 2>&1
+    ...    container-bundle.sh start --device-id '${DEVICE_ID}' --c8y-url '${C8Y_CONFIG.host}' --ca c8y --one-time-password '${credentials.one_time_password}' --image "${image}" ${env_args} --debug 2>&1
 
     Set Suite Variable    ${DEVICE_ID}
     Cumulocity.External Identity Should Exist    ${DEVICE_ID}    timeout=120
