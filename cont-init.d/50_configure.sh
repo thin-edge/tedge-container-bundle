@@ -38,9 +38,9 @@ MIGRATE_TEDGE_CONFIG_V2=${MIGRATE_TEDGE_CONFIG_V2:-1}
 DEPLOYMENT_MANAGER=${DEPLOYMENT_MANAGER:-0}
 
 # Use MANAGE_CONTAINERS=0 when the container has no access to a container engine (e.g. the
-# docker socket is not mounted). The container related software management plugins are then
-# removed, as they fail without an engine, which prevents the software list from being reported.
-# Also set SERVICE_TEDGE_CONTAINER_PLUGIN=0 to disable the tedge-container-plugin service
+# docker socket is not mounted). The container related software management, log and service
+# plugins are then removed, as they fail without an engine (e.g. the software list would not be
+# reported), and the tedge-container-plugin service is disabled
 MANAGE_CONTAINERS=${MANAGE_CONTAINERS:-1}
 
 #
@@ -258,9 +258,14 @@ AGENT_STATE=$(tedge config get agent.state.path)
 mkdir -p "$AGENT_STATE"
 
 if [ "$MANAGE_CONTAINERS" = 0 ]; then
-    echo "Removing the container software management plugins (MANAGE_CONTAINERS=0)" >&2
+    echo "Removing the container plugins (MANAGE_CONTAINERS=0)" >&2
     for SM_PLUGIN in container container-group container-image self; do
         rm -f "/etc/tedge/sm-plugins/$SM_PLUGIN" || echo "WARNING: Failed to remove sm-plugin. name=$SM_PLUGIN" >&2
+    done
+    for PLUGIN_TYPE in log-plugins service-plugins; do
+        for PLUGIN in container container-group; do
+            rm -f "/usr/share/tedge/$PLUGIN_TYPE/$PLUGIN" || echo "WARNING: Failed to remove $PLUGIN_TYPE. name=$PLUGIN" >&2
+        done
     done
 fi
 
