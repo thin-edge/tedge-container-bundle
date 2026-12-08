@@ -1,4 +1,4 @@
-ARG TEDGE_TAG=2.1.0
+ARG TEDGE_TAG=2.1.1
 # thin-edge.io base image name: tedge, tedge-main
 ARG TEDGE_IMAGE=tedge
 
